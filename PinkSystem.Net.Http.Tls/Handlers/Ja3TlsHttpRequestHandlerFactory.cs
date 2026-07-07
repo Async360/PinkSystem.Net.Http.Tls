@@ -312,20 +312,7 @@ namespace PinkSystem.Net.Http.Tls.Handlers
 
             public async Task<HttpResponse> SendAsync(HttpRequest request, CancellationToken cancellationToken)
             {
-                // We disable support for other http versions, as they use additional fingerprinting methods that not supported.
-                if (request.Version != HttpVersion.Version11)
-                {
-                    request = new()
-                    {
-                        Uri = request.Uri,
-                        Method = request.Method,
-                        Content = request.Content,
-                        Headers = request.Headers,
-                        Version = HttpVersion.Version11,
-                    };
-                }
-
-                using var requestMessage = SystemNetHttpUtils.CreateNetRequestFromRequest(request);
+                using var requestMessage = CreateHttp11RequestMessage(request);
 
                 using var responseMessage = await _httpClient.SendWithExceptionWrappingAsync(requestMessage, cancellationToken).ConfigureAwait(false);
 
@@ -400,6 +387,27 @@ namespace PinkSystem.Net.Http.Tls.Handlers
         public IHttpRequestHandler Create(IHttpRequestHandlerOptions? options)
         {
             return new Ja3TlsHttpRequestHandler(options, _socketsProvider);
+        }
+
+        internal static HttpRequestMessage CreateHttp11RequestMessage(HttpRequest request)
+        {
+            // We disable support for other http versions, as they use additional fingerprinting methods that not supported.
+            if (request.Version != HttpVersion.Version11)
+            {
+                request = new()
+                {
+                    Uri = request.Uri,
+                    Method = request.Method,
+                    Content = request.Content,
+                    Headers = request.Headers,
+                    Version = HttpVersion.Version11,
+                };
+            }
+
+            var requestMessage = SystemNetHttpUtils.CreateNetRequestFromRequest(request);
+            requestMessage.VersionPolicy = HttpVersionPolicy.RequestVersionExact;
+
+            return requestMessage;
         }
     }
 }
